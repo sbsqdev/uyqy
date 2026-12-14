@@ -116,9 +116,33 @@
   @keyframes scan { from { top: 5%; } to { top: 95%; } }
 
   .panel h3 { margin: 0 0 10px; font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-  .opts { display: grid; gap: 10px; margin-bottom: 22px; }
+  .opts { display: grid; gap: 8px; margin-bottom: 22px; }
+  .opt b::before { content: ""; display: inline-block; width: 16px; height: 16px; border-radius: 5px; border: 2px solid #b8cccb; margin-right: 8px; vertical-align: -3px; }
+  .opt[aria-pressed="true"] b::before { background: var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; border-color: var(--brand); }
+
+  /* Camera */
+  .cam { position: fixed; inset: 0; z-index: 100; background: #061417; display: none; flex-direction: column; }
+  .cam.on { display: flex; }
+  .cam-view { position: relative; flex: 1; overflow: hidden; }
+  .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  .cam-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .cam-guide ellipse { transition: stroke .2s; }
+  .cam-status {
+    position: absolute; left: 50%; top: calc(20px + env(safe-area-inset-top)); transform: translateX(-50%);
+    background: rgba(0,0,0,.6); color: #fff; padding: 10px 18px; border-radius: 999px; font-weight: 600; white-space: nowrap; font-size: 16px;
+  }
+  .cam-status.ok { background: rgba(31,138,91,.92); }
+  .cam-count { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 120px; font-weight: 800; text-shadow: 0 4px 30px rgba(0,0,0,.5); pointer-events: none; }
+  .cam-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .35s; }
+  .cam-flash.on { opacity: 1; transition: none; }
+  .cam-bar { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px calc(18px + env(safe-area-inset-bottom)); background: #061417; }
+  .cam-bar button, .cam-bar label { background: none; border: 0; color: #fff; font: inherit; font-size: 15px; cursor: pointer; min-width: 80px; }
+  .shutter { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff !important; background: rgba(255,255,255,.25) !important; min-width: 0 !important; }
+  .shutter:active { background: #fff !important; }
+  .cam-err { position: absolute; inset: 0; display: none; place-items: center; color: #fff; text-align: center; padding: 30px; }
+  .cam-err.on { display: grid; }
   .opt {
-    text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 12px 14px;
+    text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 10px 14px;
     cursor: pointer; font: inherit; color: inherit; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px;
   }
   .opt b { font-size: 16px; }
@@ -213,9 +237,9 @@
       <div>
         <span class="eyebrow">ИИ-примерка улыбки · бесплатно</span>
         <h1>Посмотрите на&nbsp;свою <em>новую улыбку</em> до&nbsp;того, как&nbsp;прийти к&nbsp;врачу</h1>
-        <p class="lead">Загрузите селфи с&nbsp;улыбкой — нейросеть найдёт зубы и&nbsp;за&nbsp;10&nbsp;секунд покажет, как они будут выглядеть после отбеливания, брекетов или виниров.</p>
+        <p class="lead">Загрузите селфи с&nbsp;улыбкой — нейросеть найдёт зубы и&nbsp;за&nbsp;10&nbsp;секунд покажет, как они будут выглядеть после отбеливания, брекетов, виниров, имплантации или коррекции десны.</p>
         <div class="hero-actions">
-          <label class="btn btn-gold" for="file-selfie">📸 Сделать селфи</label>
+          <button class="btn btn-gold" type="button" data-camera>📸 Сделать селфи</button>
           <label class="btn btn-ghost" for="file-upload">Загрузить фото</label>
         </div>
         <div class="trust">
@@ -265,7 +289,7 @@
                 <strong>Перетащите фото сюда</strong>
                 <div>или выберите способ:</div>
                 <div class="row">
-                  <label class="btn btn-gold btn-sm" for="file-selfie">📸 Селфи</label>
+                  <button class="btn btn-gold btn-sm" type="button" data-camera>📸 Камера</button>
                   <label class="btn btn-ghost btn-sm" for="file-upload">Из галереи</label>
                 </div>
               </div>
@@ -285,7 +309,7 @@
           </div>
 
           <div class="panel">
-            <h3>Процедура</h3>
+            <h3>Процедуры <span style="text-transform:none;letter-spacing:0;font-weight:500">· можно несколько</span></h3>
             <div class="opts" id="opts"></div>
             <div class="range">
               <label for="strength"><span>Интенсивность</span><span id="strength-val">80%</span></label>
@@ -364,6 +388,8 @@
       <details><summary>Куда уходит моё фото?</summary><p>Никуда. Распознавание и обработка идут в вашем браузере, на сервер фото не загружается. Если вы сами сохраните картинку и отправите её нам — увидим только её.</p></details>
       <details><summary>Отбеливание вредно для зубов?</summary><p>Профессиональное отбеливание проводится после осмотра и при отсутствии противопоказаний. Врач подберёт систему и расскажет, как сохранить результат.</p></details>
       <details><summary>Как ИИ показывает результат брекетов или элайнеров?</summary><p>Нейросеть находит режущий край зубов, строит ровную симметричную дугу улыбки и подтягивает к ней выступающие и короткие зубы, а щели между зубами закрывает. Так видно направление изменений. Настоящий план перемещения зубов врач строит по снимкам и 3D-скану.</p></details>
+      <details><summary>Можно ли примерить несколько процедур сразу?</summary><p>Да. Отметьте, например, брекеты и отбеливание — ИИ покажет общий результат. На консультации врач расскажет, в каком порядке их лучше делать.</p></details>
+      <details><summary>Что показывают имплантация и коррекция десны?</summary><p>Если в улыбке не хватает зуба, ИИ «ставит» на его место зуб по образцу соседних. Коррекция десны заметна, когда при улыбке видно много десны: ИИ поднимает её линию, и зубы выглядят пропорциональнее. Если такой проблемы на фото нет, картинка почти не изменится — это нормально.</p></details>
       <details><summary>Чем виниры отличаются от отбеливания?</summary><p>Отбеливание осветляет собственную эмаль. Виниры — тонкие накладки, которые меняют цвет, форму и выравнивают линию улыбки. Что подойдёт вам, решается на консультации.</p></details>
     </div>
   </section>
@@ -378,8 +404,28 @@
 </footer>
 
 <div class="sticky-cta">
-  <label class="btn btn-gold" for="file-selfie">📸 Примерить</label>
+  <button class="btn btn-gold" type="button" data-camera>📸 Примерить</button>
   <a class="btn btn-primary" href="#zapis">Записаться</a>
+</div>
+
+<div class="cam" id="cam" role="dialog" aria-label="Камера">
+  <div class="cam-view">
+    <video id="cam-video" playsinline muted autoplay></video>
+    <svg class="cam-guide" id="cam-guide" preserveAspectRatio="none">
+      <defs><mask id="cam-mask"><rect width="100%" height="100%" fill="white"/><ellipse id="cam-hole" fill="black"/></mask></defs>
+      <rect width="100%" height="100%" fill="rgba(6,20,23,.55)" mask="url(#cam-mask)"/>
+      <ellipse id="cam-oval" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="10 8"/>
+    </svg>
+    <div class="cam-status" id="cam-status">Включаем камеру…</div>
+    <div class="cam-count" id="cam-count"></div>
+    <div class="cam-flash" id="cam-flash"></div>
+    <div class="cam-err" id="cam-err"><div><p style="font-size:18px;font-weight:600">Нет доступа к камере</p><p style="opacity:.8">Разрешите доступ в настройках браузера или загрузите готовое фото.</p><label class="btn btn-gold" for="file-selfie">Открыть камеру телефона</label></div></div>
+  </div>
+  <div class="cam-bar">
+    <button type="button" id="cam-close">Закрыть</button>
+    <button type="button" class="shutter" id="cam-shot" aria-label="Сделать снимок"></button>
+    <label for="file-upload" id="cam-gallery">Галерея</label>
+  </div>
 </div>
 
 <input type="file" id="file-selfie" accept="image/*" capture="user" hidden>
@@ -412,7 +458,10 @@ window.CLINIC = {
     { id: "clean",   name: "Чистка AirFlow",       note: "Убирает налёт, возвращает естественный цвет", price: "от 4 500 ₽" },
     { id: "whiten",  name: "Отбеливание",          note: "Осветление эмали на несколько тонов",        price: "от 18 000 ₽" },
     { id: "ortho",   name: "Брекеты / элайнеры",   note: "Ровный зубной ряд без щелей и выступающих зубов", price: "от 120 000 ₽" },
-    { id: "veneers", name: "Виниры",               note: "Ровный цвет и «голливудская» улыбка",         price: "от 25 000 ₽ / зуб" }
+    { id: "veneers", name: "Виниры",               note: "Ровный цвет и «голливудская» улыбка",         price: "от 25 000 ₽ / зуб" },
+    { id: "implant", name: "Имплантация",          note: "Восстановим отсутствующий зуб",               price: "от 45 000 ₽" },
+    { id: "restore", name: "Реставрация",          note: "Сколы, щели и неровный край зубов",           price: "от 7 000 ₽ / зуб" },
+    { id: "gum",     name: "Коррекция десны",      note: "Меньше десны в улыбке, пропорциональные зубы", price: "от 15 000 ₽" }
   ]
 };
 </script>
@@ -441,24 +490,41 @@ const PRESETS = {
   whiten:  { gain: 0.32, yellow: 0.80, red: 0.55, unify: 0.30, targetB: 4 },
   veneers: { gain: 0.48, yellow: 1.00, red: 0.75, unify: 0.70, targetB: 1.5, align: 0.6, gaps: 0.8 },
   // ортодонтия: цвет почти не трогаем, главное — геометрия ряда (align) и закрытие щелей (gaps)
-  ortho:   { gain: 0.08, yellow: 0.30, red: 0.30, unify: 0.35, targetB: 9, align: 1.0, gaps: 1.0 }
+  ortho:   { gain: 0.08, yellow: 0.30, red: 0.30, unify: 0.35, targetB: 9, align: 1.0, gaps: 1.0 },
+  // имплантация / протезирование: на месте отсутствующего зуба «ставим» копию соседнего
+  implant: { gain: 0.10, yellow: 0.30, red: 0.30, unify: 0.30, targetB: 9, gaps: 0.6, implant: 1.0 },
+  // гингивопластика: поднимаем линию десны, зубы становятся пропорциональнее
+  gum:     { gain: 0.05, yellow: 0.20, red: 0.20, unify: 0.10, targetB: 12, gum: 1.0 },
+  // художественная реставрация: сколы, щели, неровный край
+  restore: { gain: 0.14, yellow: 0.45, red: 0.40, unify: 0.45, targetB: 7, align: 0.45, gaps: 0.9 }
 };
-let current = "whiten";
+// Процедуры можно сочетать: берём самое сильное значение каждого параметра
+function combinedPreset() {
+  const list = [...selected].map(id => PRESETS[id]).filter(Boolean);
+  if (!list.length) return { gain: 0, yellow: 0, red: 0, unify: 0, targetB: 99 };
+  const out = { targetB: Math.min(...list.map(p => p.targetB)) };
+  ["gain", "yellow", "red", "unify", "align", "gaps", "implant", "gum"].forEach(k => out[k] = Math.max(...list.map(p => p[k] || 0)));
+  return out;
+}
+const selected = new Set(["whiten"]);
 const optsEl = document.getElementById("opts");
 const serviceEl = document.getElementById("service");
 C.procedures.forEach(p => {
   const b = document.createElement("button");
   b.type = "button"; b.className = "opt"; b.dataset.id = p.id;
-  b.setAttribute("aria-pressed", p.id === current ? "true" : "false");
+  b.setAttribute("aria-pressed", selected.has(p.id) ? "true" : "false");
   b.innerHTML = `<b>${esc(p.name)}</b><span class="price">${esc(p.price)}</span><small>${esc(p.note)}</small>`;
-  b.onclick = () => { current = p.id; syncOpts(); render(); };
+  b.onclick = () => {
+    if (selected.has(p.id)) { if (selected.size > 1) selected.delete(p.id); } else selected.add(p.id);
+    syncOpts(); render();
+  };
   optsEl.appendChild(b);
   const o = document.createElement("option"); o.value = p.id; o.textContent = p.name; serviceEl.appendChild(o);
 });
-serviceEl.insertAdjacentHTML("beforeend", `<option value="consult">Пока не знаю — нужна консультация</option>`);
+serviceEl.insertAdjacentHTML("beforeend", `<option value="combo">Комплекс — несколько процедур</option><option value="consult">Пока не знаю — нужна консультация</option>`);
 function syncOpts() {
-  optsEl.querySelectorAll(".opt").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === current ? "true" : "false"));
-  serviceEl.value = current;
+  optsEl.querySelectorAll(".opt").forEach(b => b.setAttribute("aria-pressed", selected.has(b.dataset.id) ? "true" : "false"));
+  serviceEl.value = selected.size > 1 ? "combo" : [...selected][0];
 }
 syncOpts();
 
@@ -482,17 +548,21 @@ const cvB = $("cv-before"), cvA = $("cv-after"), handle = $("handle");
 const msg = $("msg"), strength = $("strength");
 
 /* ---------- Face landmarker (lazy) ---------- */
-let landmarkerP = null;
-function getLandmarker() {
-  if (!landmarkerP) landmarkerP = (async () => {
-    const { FaceLandmarker, FilesetResolver } = await import(`${MP_BASE}/vision_bundle.mjs`);
-    const fileset = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
-    const make = delegate => FaceLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: MODEL_URL, delegate }, runningMode: "IMAGE", numFaces: 1
+let filesetP = null;
+const landmarkers = {};
+function getLandmarker(mode = "IMAGE") {
+  if (!landmarkers[mode]) landmarkers[mode] = (async () => {
+    if (!filesetP) filesetP = (async () => {
+      const mod = await import(`${MP_BASE}/vision_bundle.mjs`);
+      return { mod, fileset: await mod.FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`) };
+    })().catch(e => { filesetP = null; throw e; });
+    const { mod, fileset } = await filesetP;
+    const make = delegate => mod.FaceLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: MODEL_URL, delegate }, runningMode: mode, numFaces: 1
     });
     try { return await make("GPU"); } catch (e) { return await make("CPU"); }
-  })().catch(e => { landmarkerP = null; throw e; });
-  return landmarkerP;
+  })().catch(e => { delete landmarkers[mode]; throw e; });
+  return landmarkers[mode];
 }
 // Прогреваем модель, когда пользователь доскроллил до примерки
 new IntersectionObserver((es, ob) => { if (es.some(e => e.isIntersecting)) { getLandmarker().catch(() => {}); ob.disconnect(); } })
@@ -597,6 +667,13 @@ function paintView() {
 // Внутренний контур губ в сетке MediaPipe Face Mesh
 const INNER_LIPS = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95];
 
+function mouthOpenness(f, vw, vh) {
+  const pts = INNER_LIPS.map(i => [f[i].x * vw, f[i].y * vh]);
+  const fw = Math.hypot((f[454].x - f[234].x) * vw, (f[454].y - f[234].y) * vh);
+  let area = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; area += p[0] * q[1] - q[0] * p[1]; });
+  return Math.abs(area) / 2 / (fw * fw);
+}
+
 function prepareMouth(lms) {
   const pts = INNER_LIPS.map(i => [lms[i].x * W, lms[i].y * H]);
   const faceW = Math.hypot((lms[454].x - lms[234].x) * W, (lms[454].y - lms[234].y) * H);
@@ -671,6 +748,7 @@ function prepareMouth(lms) {
 function analyzeArch({ w, h, L, T, M }, xm) {
   const top = new Int32Array(w).fill(-1), bot = new Int32Array(w).fill(-1);
   const eU = new Float32Array(w).fill(NaN), eL = new Float32Array(w).fill(NaN);
+  const tU = new Float32Array(w).fill(NaN), gumA = new Float32Array(w).fill(NaN); // верх зубов (линия десны) и краснота над ним
   for (let x = 0; x < w; x++) {
     let a = -1, b = -1;
     for (let y = 0; y < h; y++) if (M[y * w + x] > 0.5) { if (a < 0) a = y; b = y; }
@@ -693,7 +771,10 @@ function analyzeArch({ w, h, L, T, M }, xm) {
       else if (s1 - a < span * 0.35) { e2 = -1; }   // один ряд, который начинается от верхней губы — это верхние зубы
       else { e1 = -1; e2 = -1; }
     }
-    if (e1 >= 0 && e1 - s1 >= span * 0.12 && e1 <= b) eU[x] = e1 + 0.5;
+    if (e1 >= 0 && e1 - s1 >= span * 0.12 && e1 <= b) {
+      eU[x] = e1 + 0.5; tU[x] = s1;
+      if (s1 - a >= 2) { let sa = 0; for (let y = a; y < s1; y++) sa += T[y * w + x] < 0.3 ? 1 : 0; gumA[x] = sa / (s1 - a); }
+    }
     if (e2 >= 0 && s2 - e2 >= span * 0.12 && e2 > a + 1) eL[x] = e2 - 0.5;
   }
   const half = w / 2, maxD = h * 0.14;
@@ -738,7 +819,28 @@ function analyzeArch({ w, h, L, T, M }, xm) {
   };
   const up = fitEdge(envelope(eU, 1)), lo = fitEdge(envelope(eL, -1));
   if (!up && !lo) return null;
-  return { top, bot, up, lo };
+  // высота коронки верхних зубов — для протезирования
+  const hs = []; for (let x = 0; x < w; x++) if (!isNaN(eU[x]) && !isNaN(tU[x])) hs.push(eU[x] - tU[x]);
+  hs.sort((a, b) => a - b);
+  const toothH = hs.length ? hs[Math.floor(hs.length / 2)] : h * 0.4;
+  // видимая десна: полоса между губой и зубами; поднимаем её до 70%
+  const lift = new Float32Array(w).fill(NaN);
+  for (let x = 0; x < w; x++) if (!isNaN(tU[x]) && top[x] >= 0 && gumA[x] > 0.6) {
+    const g = tU[x] - top[x];
+    lift[x] = g > Math.max(2, toothH * 0.12) ? Math.min(g * 0.7, toothH * 0.35) : 0;
+  }
+  fillNaN(lift); blur1(lift, Math.max(2, Math.round(w / 40)));
+  const tUs = Float32Array.from(tU); fillNaN(tUs); blur1(tUs, Math.max(1, Math.round(w / 60)));
+  return { top, bot, up, lo, tU: tUs, lift, toothH };
+}
+function fillNaN(a) { // пропуски — линейно от соседей, по краям — ближайшее значение
+  const n = a.length; let last = -1;
+  for (let i = 0; i <= n; i++) {
+    if (i < n && isNaN(a[i])) continue;
+    const vL = last >= 0 ? a[last] : (i < n ? a[i] : 0), vR = i < n ? a[i] : vL;
+    for (let j = last + 1; j < i; j++) a[j] = vL + (vR - vL) * (j - last) / (i - last);
+    last = i;
+  }
 }
 function lsq3(xs, ys, ws) { // взвешенный МНК для y = c0 + c1·u + c2·u²
   const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], R = [0, 0, 0];
@@ -767,12 +869,12 @@ strength.addEventListener("input", () => { $("strength-val").textContent = stren
 
 function render() {
   if (!work || !base) return;
-  const p = PRESETS[current] || PRESETS.whiten, s = strength.value / 100;
+  const p = combinedPreset(), s = strength.value / 100;
   const { x0, y0, w, h, T, M, arch } = work;
   let { L, A, B, Lsm } = work, Tw = T;
   const n = w * h;
-  const align = (p.align || 0) * s, gaps = (p.gaps || 0) * s;
-  const warped = align > 0.001 && arch;
+  const align = (p.align || 0) * s, gaps = (p.gaps || 0) * s, implant = (p.implant || 0) * s, gum = (p.gum || 0) * s;
+  const warped = (align > 0.001 || gum > 0.001) && arch;
 
   if (warped) {
     // 1) геометрия: в каждом столбце растягиваем/сжимаем рот так, чтобы край зубов лёг на ровную дугу
@@ -781,6 +883,7 @@ function render() {
       const a = arch.top[x], b = arch.bot[x];
       if (a < 0) continue;
       const knots = [[a, a]];
+      if (gum > 0.001 && arch.lift[x] > 0.5 && (!arch.up || arch.tU[x] < arch.up.fit[x] - arch.up.dy[x] - 2)) knots.push([arch.tU[x] - arch.lift[x] * gum, arch.tU[x]]);
       if (arch.up) { const src = arch.up.fit[x] - arch.up.dy[x]; knots.push([src + arch.up.dy[x] * align, src]); }
       if (arch.lo) { const src = arch.lo.fit[x] - arch.lo.dy[x]; knots.push([src + arch.lo.dy[x] * align, src]); }
       knots.push([b, b]);
@@ -799,6 +902,49 @@ function render() {
       }
     }
     L = Lw; A = Aw; B = Bw; Tw = Tn; Lsm = Sw;
+  }
+  if (implant > 0.001 && arch && arch.up) {
+    // протезирование: ищем столбцы, где в полосе зубов (от десны до режущего края) зуба нет,
+    // и закрываем такой провал копией соседних зубов, сдвинутой на ширину провала
+    const gMin = Math.max(3, Math.round(w * 0.035)), gMax = Math.round(w * 0.17);
+    const Li = new Float32Array(L), Ai = new Float32Array(A), Bi = new Float32Array(B), Ti = new Float32Array(Tw);
+    // band — где проверяем наличие зуба, area — что заполняем (весь столбец от губы до края)
+    const bands = [[x => [Math.max(arch.top[x], arch.tU[x]), arch.up.fit[x]], x => [arch.top[x], arch.up.fit[x]]]];
+    if (arch.lo) bands.push([x => [arch.lo.fit[x], arch.lo.fit[x] + arch.toothH * 0.7], x => [arch.lo.fit[x], arch.bot[x]]]);
+    for (const [band, area] of bands) {
+      const fill = new Float32Array(w).fill(-1);
+      for (let x = 0; x < w; x++) {
+        if (arch.top[x] < 0) continue;
+        const [y0b, y1b] = band(x); let c = 0, n = 0;
+        for (let y = Math.max(0, Math.round(y0b)); y <= Math.min(h - 1, Math.round(y1b)); y++) { n++; if (Tw[y * w + x] > 0.5) c++; }
+        if (n >= 3) fill[x] = c / n;
+      }
+      let x = 0;
+      while (x < w) {
+        if (!(fill[x] >= 0 && fill[x] < 0.35)) { x++; continue; }
+        let e = x; while (e < w && fill[e] >= 0 && fill[e] < 0.35) e++;
+        const xl = x - 1, xr = e, gw = xr - xl - 1; x = e;
+        if (xl < 0 || xr >= w || fill[xl] < 0.5 || fill[xr] < 0.5 || gw < gMin || gw > gMax) continue;
+        // расширяем на пару пикселей, чтобы шов ушёл в тело соседних зубов
+        const a0 = Math.max(0, xl - 2), a1 = Math.min(w - 1, xr + 2);
+        for (let k = a0; k <= a1; k++) {
+          if (arch.top[k] < 0) continue;
+          const t = Math.max(0, Math.min(1, (k - xl) / (xr - xl))), [yb0, yb1] = area(k);
+          const sl = Math.max(0, k - gw - 2), sr = Math.min(w - 1, k + gw + 2);
+          const fx = implant * (k < xl || k > xr ? 0.35 : k === xl || k === xr ? 0.7 : 1);
+          for (let y = Math.max(0, Math.floor(yb0) - 1); y <= Math.min(h - 1, Math.ceil(yb1) + 1); y++) {
+            const fy = Math.min(1, (y - yb0 + 2) / 3, (yb1 + 2 - y) / 3);
+            if (fy <= 0) continue;
+            const i = y * w + k, il = y * w + sl, ir = y * w + sr, f = fx * fy;
+            Li[i] = L[i] + ((L[il] * (1 - t) + L[ir] * t) - L[i]) * f;
+            Ai[i] = A[i] + ((A[il] * (1 - t) + A[ir] * t) - A[i]) * f;
+            Bi[i] = B[i] + ((B[il] * (1 - t) + B[ir] * t) - B[i]) * f;
+            Ti[i] = Tw[i] + ((Tw[il] * (1 - t) + Tw[ir] * t) - Tw[i]) * f;
+          }
+        }
+      }
+    }
+    L = Li; A = Ai; B = Bi; Tw = Ti;
   }
   if (gaps > 0.001) {
     // 2) щели: тёмный промежуток, у которого слева и справа близко зуб, заполняем цветом соседних зубов
@@ -827,7 +973,7 @@ function render() {
   const out = new ImageData(new Uint8ClampedArray(base.data), W, H);
   const d = out.data, src = base.data;
   const gain = p.gain * s, yel = p.yellow * s, red = p.red * s, uni = p.unify * s;
-  const geo = warped || gaps > 0.001;
+  const geo = warped || gaps > 0.001 || implant > 0.001;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, t = Tw[i];
     if (t < 0.01 && !(geo && M[i] > 0.01)) continue;
@@ -944,9 +1090,9 @@ function makeCard() {
     x.font = "700 28px -apple-system, Segoe UI, Roboto, sans-serif"; const tw = x.measureText(t).width;
     x.fillStyle = bg; x.fillRect(px, head + 20, tw + 32, 46); x.fillStyle = "#fff"; x.textAlign = "left"; x.fillText(t, px + 16, head + 53);
   });
-  const proc = C.procedures.find(p => p.id === current);
+  const procNames = C.procedures.filter(p => selected.has(p.id)).map(p => p.name).join(" + ");
   x.textAlign = "center"; x.fillStyle = "#e9b949"; x.font = "700 32px -apple-system, Segoe UI, Roboto, sans-serif";
-  x.fillText(`${proc ? proc.name : ""} · ${C.name}`, cw / 2, head + ih + 58);
+  x.fillText(`${procNames} · ${C.name}`, cw / 2, head + ih + 58);
   x.fillStyle = "#b9d3d4"; x.font = "22px -apple-system, Segoe UI, Roboto, sans-serif";
   x.fillText("ИИ-симуляция, не гарантия результата. Есть противопоказания, нужна консультация врача.", cw / 2, head + ih + 104);
   return c;
@@ -984,6 +1130,102 @@ function done(t) {
   $("lead-form").style.display = "none";
   $("sent-text").textContent = t;
   $("sent").classList.add("on");
+}
+
+/* ---------- Камера: живые подсказки и автоснимок ---------- */
+const cam = $("cam"), video = $("cam-video"), camStatus = $("cam-status"), camCount = $("cam-count");
+let stream = null, camLoop = 0, okSince = 0, lastDetect = 0, camBusy = false, detecting = false, badFrames = 0, camLm = null;
+document.querySelectorAll("[data-camera]").forEach(b => b.addEventListener("click", openCamera));
+$("cam-close").addEventListener("click", closeCamera);
+$("cam-shot").addEventListener("click", () => snap());
+$("cam-gallery").addEventListener("click", () => setTimeout(closeCamera, 300));
+$("cam-err").querySelector("label").addEventListener("click", () => setTimeout(closeCamera, 300));
+
+async function openCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("file-selfie").click(); return; }
+  cam.classList.add("on"); document.body.style.overflow = "hidden";
+  $("cam-err").classList.remove("on"); setStatus("Включаем камеру…");
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+  } catch (e) { $("cam-err").classList.add("on"); setStatus(""); return; }
+  video.srcObject = stream; await video.play().catch(() => {});
+  layoutGuide();
+  setStatus("Загружаем нейросеть…");
+  okSince = 0; camBusy = false; badFrames = 0;
+  getLandmarker("VIDEO").then(lm => { camLm = lm; if (stream) tick(); }).catch(() => setStatus("Сделайте снимок кнопкой ниже"));
+}
+function closeCamera() {
+  cancelAnimationFrame(camLoop);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; video.srcObject = null;
+  cam.classList.remove("on"); document.body.style.overflow = ""; camCount.textContent = "";
+}
+function setStatus(t, ok) { camStatus.textContent = t; camStatus.style.display = t ? "" : "none"; camStatus.classList.toggle("ok", !!ok); }
+// овал-ориентир в координатах экрана
+let oval = { cx: 0.5, cy: 0.46, rx: 0.3, ry: 0.36 };
+function layoutGuide() {
+  const r = $("cam-guide").getBoundingClientRect();
+  const rx = Math.min(r.width * 0.36, r.height * 0.26), ry = rx * 1.3;
+  oval = { cx: 0.5, cy: 0.46, rx: rx / r.width, ry: ry / r.height };
+  ["cam-hole", "cam-oval"].forEach(id => {
+    const e = $(id); e.setAttribute("cx", r.width / 2); e.setAttribute("cy", r.height * 0.46); e.setAttribute("rx", rx); e.setAttribute("ry", ry);
+  });
+}
+window.addEventListener("resize", () => { if (stream) layoutGuide(); });
+
+// перевод точки кадра видео (0..1) в долю экрана с учётом object-fit: cover и зеркала
+function toScreen(p) {
+  const r = video.getBoundingClientRect(), vw = video.videoWidth, vh = video.videoHeight;
+  const k = Math.max(r.width / vw, r.height / vh), dw = vw * k, dh = vh * k;
+  const x = (1 - p.x) * dw - (dw - r.width) / 2, y = p.y * dh - (dh - r.height) / 2;
+  return { x: x / r.width, y: y / r.height, scale: dw / r.width };
+}
+function tick() {
+  camLoop = requestAnimationFrame(tick);
+  if (camBusy || detecting || !camLm || video.readyState < 2) return;
+  if (performance.now() - lastDetect < 90) return;
+  detecting = true;
+  try { detectFrame(); } finally { detecting = false; }
+}
+function detectFrame() {
+  let res; try { res = camLm.detectForVideo(video, performance.now()); } catch (e) { return; }
+  const now = lastDetect = performance.now();
+  const f = res.faceLandmarks && res.faceLandmarks[0];
+  let state = "", ok = false;
+  if (!f) state = "Поместите лицо в овал";
+  else {
+    const c = toScreen(f[1]), l = toScreen(f[234]), r = toScreen(f[454]);
+    const faceW = Math.abs(r.x - l.x);
+    const dx = (c.x - oval.cx) / oval.rx, dy = (c.y - oval.cy) / oval.ry;
+    // открытость рта: площадь внутреннего контура губ к квадрату ширины лица
+    const open = mouthOpenness(f, video.videoWidth, video.videoHeight);
+    if (faceW < oval.rx * 2 * 0.6) state = "Подойдите ближе";
+    else if (faceW > oval.rx * 2 * 1.25) state = "Чуть дальше от камеры";
+    else if (Math.hypot(dx, dy) > 0.35) state = "Лицо — в центр овала";
+    else if (open < 0.012) state = "Улыбнитесь шире — покажите зубы 😁";
+    else { ok = true; state = "Отлично! Не двигайтесь"; }
+  }
+  // одиночный «плохой» кадр (моргнули, дёрнулись) не сбрасывает отсчёт
+  if (!ok && okSince && ++badFrames < 3) return;
+  if (ok) badFrames = 0;
+  $("cam-oval").setAttribute("stroke", ok ? "#3ddc97" : "#fff");
+  setStatus(state, ok);
+  if (ok) {
+    if (!okSince) okSince = now;
+    const left = 3 - Math.floor((now - okSince) / 500);
+    camCount.textContent = left > 0 ? left : "";
+    if (left <= 0) snap();
+  } else { okSince = 0; camCount.textContent = ""; }
+}
+function snap() {
+  if (!stream || camBusy || video.readyState < 2) return;
+  camBusy = true; camCount.textContent = "";
+  const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight;
+  const x = c.getContext("2d"); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(video, 0, 0);
+  $("cam-flash").classList.add("on"); setTimeout(() => $("cam-flash").classList.remove("on"), 60);
+  c.toBlob(b => {
+    setTimeout(() => { closeCamera(); handleFile(new File([b], "selfie.jpg", { type: "image/jpeg" })); }, 250);
+  }, "image/jpeg", 0.95);
 }
 
 /* ---------- Color math ---------- */
