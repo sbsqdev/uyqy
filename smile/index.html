@@ -213,7 +213,7 @@
       <div>
         <span class="eyebrow">ИИ-примерка улыбки · бесплатно</span>
         <h1>Посмотрите на&nbsp;свою <em>новую улыбку</em> до&nbsp;того, как&nbsp;прийти к&nbsp;врачу</h1>
-        <p class="lead">Загрузите селфи с&nbsp;улыбкой — нейросеть найдёт зубы и&nbsp;за&nbsp;10&nbsp;секунд покажет, как они будут выглядеть после отбеливания или виниров.</p>
+        <p class="lead">Загрузите селфи с&nbsp;улыбкой — нейросеть найдёт зубы и&nbsp;за&nbsp;10&nbsp;секунд покажет, как они будут выглядеть после отбеливания, брекетов или виниров.</p>
         <div class="hero-actions">
           <label class="btn btn-gold" for="file-selfie">📸 Сделать селфи</label>
           <label class="btn btn-ghost" for="file-upload">Загрузить фото</label>
@@ -307,7 +307,7 @@
           </div>
         </div>
       </div>
-      <p class="disclaimer" style="margin-top:16px">Изображение «после» — компьютерная симуляция для наглядности. Она не является медицинским заключением или гарантией результата. Итог лечения зависит от состояния зубов и определяется врачом после осмотра.</p>
+      <p class="disclaimer" style="margin-top:16px">Изображение «после» — компьютерная симуляция для наглядности. Она не является планом лечения, медицинским заключением или гарантией результата. Итог лечения зависит от состояния зубов и определяется врачом после осмотра.</p>
     </div>
   </section>
 
@@ -360,9 +360,10 @@
   <section>
     <div class="wrap">
       <h2>Частые вопросы</h2>
-      <details><summary>Насколько точна примерка?</summary><p>Нейросеть находит зубы на фото и меняет только их цвет и однородность. Это наглядная оценка «как может быть». Реальный оттенок после отбеливания зависит от эмали, а форму виниров врач моделирует индивидуально.</p></details>
+      <details><summary>Насколько точна примерка?</summary><p>Нейросеть находит зубы на фото и меняет их цвет, однородность, а в режиме брекетов — ещё и линию зубного ряда. Это наглядная оценка «как может быть». Реальный оттенок после отбеливания зависит от эмали, а форму виниров врач моделирует индивидуально.</p></details>
       <details><summary>Куда уходит моё фото?</summary><p>Никуда. Распознавание и обработка идут в вашем браузере, на сервер фото не загружается. Если вы сами сохраните картинку и отправите её нам — увидим только её.</p></details>
       <details><summary>Отбеливание вредно для зубов?</summary><p>Профессиональное отбеливание проводится после осмотра и при отсутствии противопоказаний. Врач подберёт систему и расскажет, как сохранить результат.</p></details>
+      <details><summary>Как ИИ показывает результат брекетов или элайнеров?</summary><p>Нейросеть находит режущий край зубов, строит ровную симметричную дугу улыбки и подтягивает к ней выступающие и короткие зубы, а щели между зубами закрывает. Так видно направление изменений. Настоящий план перемещения зубов врач строит по снимкам и 3D-скану.</p></details>
       <details><summary>Чем виниры отличаются от отбеливания?</summary><p>Отбеливание осветляет собственную эмаль. Виниры — тонкие накладки, которые меняют цвет, форму и выравнивают линию улыбки. Что подойдёт вам, решается на консультации.</p></details>
     </div>
   </section>
@@ -410,6 +411,7 @@ window.CLINIC = {
   procedures: [
     { id: "clean",   name: "Чистка AirFlow",       note: "Убирает налёт, возвращает естественный цвет", price: "от 4 500 ₽" },
     { id: "whiten",  name: "Отбеливание",          note: "Осветление эмали на несколько тонов",        price: "от 18 000 ₽" },
+    { id: "ortho",   name: "Брекеты / элайнеры",   note: "Ровный зубной ряд без щелей и выступающих зубов", price: "от 120 000 ₽" },
     { id: "veneers", name: "Виниры",               note: "Ровный цвет и «голливудская» улыбка",         price: "от 25 000 ₽ / зуб" }
   ]
 };
@@ -437,7 +439,9 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<"
 const PRESETS = {
   clean:   { gain: 0.16, yellow: 0.45, red: 0.35, unify: 0.15, targetB: 9 },
   whiten:  { gain: 0.32, yellow: 0.80, red: 0.55, unify: 0.30, targetB: 4 },
-  veneers: { gain: 0.48, yellow: 1.00, red: 0.75, unify: 0.70, targetB: 1.5 }
+  veneers: { gain: 0.48, yellow: 1.00, red: 0.75, unify: 0.70, targetB: 1.5, align: 0.6, gaps: 0.8 },
+  // ортодонтия: цвет почти не трогаем, главное — геометрия ряда (align) и закрытие щелей (gaps)
+  ortho:   { gain: 0.08, yellow: 0.30, red: 0.30, unify: 0.35, targetB: 9, align: 1.0, gaps: 1.0 }
 };
 let current = "whiten";
 const optsEl = document.getElementById("opts");
@@ -655,7 +659,107 @@ function prepareMouth(lms) {
   for (let i = 0; i < n; i++) Lsm[i] = WW[i] > 1e-3 ? LW[i] / WW[i] : L[i];
 
   const mean = { L: sumL / teethCount, a: sumA / teethCount, b: sumB / teethCount };
-  return { x0, y0, w, h, L, A, B, T, Lsm, mean };
+  const xm = lms[13].x * W - x0; // средняя линия рта
+  const arch = analyzeArch({ w, h, L, T, M }, xm);
+  return { x0, y0, w, h, L, A, B, T, M, Lsm, mean, arch };
+}
+
+/* ---------- Ортодонтия: линия зубного ряда ----------
+   Для каждого столбца находим режущий край верхних и нижних зубов, вписываем ровную дугу улыбки
+   (симметричная парабола с небольшим наклоном под поворот головы) и считаем, насколько каждый
+   участок края нужно подтянуть к этой дуге. */
+function analyzeArch({ w, h, L, T, M }, xm) {
+  const top = new Int32Array(w).fill(-1), bot = new Int32Array(w).fill(-1);
+  const eU = new Float32Array(w).fill(NaN), eL = new Float32Array(w).fill(NaN);
+  for (let x = 0; x < w; x++) {
+    let a = -1, b = -1;
+    for (let y = 0; y < h; y++) if (M[y * w + x] > 0.5) { if (a < 0) a = y; b = y; }
+    if (a < 0 || b - a < 6) continue;
+    top[x] = a; bot[x] = b;
+    const span = b - a, t = y => T[y * w + x];
+    // верхние зубы: идём сверху вниз
+    let s1 = -1; for (let y = a; y <= a + span * 0.55; y++) if (t(y) > 0.5) { s1 = y; break; }
+    let e1 = -1; if (s1 >= 0) { e1 = s1; while (e1 + 1 <= b && t(e1 + 1) > 0.4) e1++; }
+    // нижние зубы: идём снизу вверх
+    let s2 = -1; for (let y = b; y >= a + span * 0.45; y--) if (t(y) > 0.5) { s2 = y; break; }
+    let e2 = -1; if (s2 >= 0) { e2 = s2; while (e2 - 1 >= a && t(e2 - 1) > 0.4) e2--; }
+    if (s1 >= 0 && s2 >= 0 && e1 >= e2) {
+      // зубы сомкнуты — ищем тёмную линию смыкания
+      const from = Math.round(s1 + (s2 - s1) * 0.25), to = Math.round(s1 + (s2 - s1) * 0.85);
+      let mn = Infinity, my = -1, sum = 0, cnt = 0;
+      for (let y = s1; y <= s2; y++) { sum += L[y * w + x]; cnt++; }
+      for (let y = from; y <= to; y++) { const v = L[y * w + x]; if (v < mn) { mn = v; my = y; } }
+      if (my > 0 && mn < sum / cnt - 8) { e1 = my - 1; e2 = my + 1; }
+      else if (s1 - a < span * 0.35) { e2 = -1; }   // один ряд, который начинается от верхней губы — это верхние зубы
+      else { e1 = -1; e2 = -1; }
+    }
+    if (e1 >= 0 && e1 - s1 >= span * 0.12 && e1 <= b) eU[x] = e1 + 0.5;
+    if (e2 >= 0 && s2 - e2 >= span * 0.12 && e2 > a + 1) eL[x] = e2 - 0.5;
+  }
+  const half = w / 2, maxD = h * 0.14;
+  const fitEdge = e => {
+    const xs = [], ys = [], ws = [];
+    for (let x = 0; x < w; x++) {
+      const u = (x - xm) / half;
+      if (!isNaN(e[x]) && Math.abs(u) < 0.82) { xs.push(u); ys.push(e[x]); ws.push(1); }
+    }
+    if (xs.length < w * 0.25) return null;
+    let c = [0, 0, 0];
+    for (let it = 0; it < 5; it++) {
+      c = lsq3(xs, ys, ws);
+      const k = Math.max(1.5, h * 0.04);
+      for (let i = 0; i < xs.length; i++) { const r = ys[i] - (c[0] + c[1] * xs[i] + c[2] * xs[i] * xs[i]); ws[i] = 1 / (1 + (r / k) * (r / k)); }
+    }
+    const fit = new Float32Array(w), dy = new Float32Array(w).fill(NaN);
+    for (let x = 0; x < w; x++) { const u = (x - xm) / half; fit[x] = c[0] + c[1] * u + c[2] * u * u; if (!isNaN(e[x])) dy[x] = Math.max(-maxD, Math.min(maxD, fit[x] - e[x])); }
+    // пропуски заполняем от соседей
+    let last = -1;
+    for (let x = 0; x <= w; x++) {
+      if (x < w && isNaN(dy[x])) continue;
+      const vL = last >= 0 ? dy[last] : (x < w ? dy[x] : 0), vR = x < w ? dy[x] : vL;
+      for (let j = last + 1; j < x; j++) { const t = (j - last) / (x - last); dy[j] = (vL + (vR - vL) * t) * (last < 0 || x >= w ? 0.5 : 1); }
+      last = x;
+    }
+    blur1(dy, Math.max(1, Math.round(w / 140)));
+    for (let x = 0; x < w; x++) { const u = Math.abs((x - xm) / half); dy[x] *= 1 - smooth(0.78, 1.0, u); }
+    return { fit, dy };
+  };
+  // Между соседними зубами край всегда выше (треугольные промежутки) — это не дефект.
+  // Поэтому берём «огибающую»: самую дальнюю от губы точку края в окне шириной с ползуба.
+  const envelope = (e, sign) => {
+    const r = Math.max(2, Math.round(w * 0.028)), out = new Float32Array(w).fill(NaN);
+    for (let x = 0; x < w; x++) {
+      if (isNaN(e[x])) continue;
+      let best = e[x];
+      for (let j = Math.max(0, x - r); j <= Math.min(w - 1, x + r); j++) if (!isNaN(e[j]) && (e[j] - best) * sign > 0) best = e[j];
+      out[x] = best;
+    }
+    return out;
+  };
+  const up = fitEdge(envelope(eU, 1)), lo = fitEdge(envelope(eL, -1));
+  if (!up && !lo) return null;
+  return { top, bot, up, lo };
+}
+function lsq3(xs, ys, ws) { // взвешенный МНК для y = c0 + c1·u + c2·u²
+  const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], R = [0, 0, 0];
+  for (let i = 0; i < xs.length; i++) {
+    const v = [1, xs[i], xs[i] * xs[i]], wt = ws[i];
+    for (let r = 0; r < 3; r++) { R[r] += wt * v[r] * ys[i]; for (let q = 0; q < 3; q++) S[r][q] += wt * v[r] * v[q]; }
+  }
+  // Гаусс
+  for (let c = 0; c < 3; c++) {
+    let piv = c; for (let r = c + 1; r < 3; r++) if (Math.abs(S[r][c]) > Math.abs(S[piv][c])) piv = r;
+    [S[c], S[piv]] = [S[piv], S[c]]; [R[c], R[piv]] = [R[piv], R[c]];
+    if (Math.abs(S[c][c]) < 1e-9) return [ys.reduce((a, b) => a + b, 0) / ys.length, 0, 0];
+    for (let r = c + 1; r < 3; r++) { const f = S[r][c] / S[c][c]; for (let q = c; q < 3; q++) S[r][q] -= f * S[c][q]; R[r] -= f * R[c]; }
+  }
+  const out = [0, 0, 0];
+  for (let r = 2; r >= 0; r--) { let v = R[r]; for (let q = r + 1; q < 3; q++) v -= S[r][q] * out[q]; out[r] = v / S[r][r]; }
+  return out;
+}
+function blur1(a, r) {
+  const n = a.length, t = Float32Array.from(a);
+  for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) { s += t[j]; c++; } a[i] = s / c; }
 }
 
 /* ---------- Render ---------- */
@@ -664,30 +768,86 @@ strength.addEventListener("input", () => { $("strength-val").textContent = stren
 function render() {
   if (!work || !base) return;
   const p = PRESETS[current] || PRESETS.whiten, s = strength.value / 100;
-  const { x0, y0, w, h, L, A, B, T, Lsm } = work;
+  const { x0, y0, w, h, T, M, arch } = work;
+  let { L, A, B, Lsm } = work, Tw = T;
+  const n = w * h;
+  const align = (p.align || 0) * s, gaps = (p.gaps || 0) * s;
+  const warped = align > 0.001 && arch;
+
+  if (warped) {
+    // 1) геометрия: в каждом столбце растягиваем/сжимаем рот так, чтобы край зубов лёг на ровную дугу
+    const Lw = new Float32Array(L), Aw = new Float32Array(A), Bw = new Float32Array(B), Tn = new Float32Array(T), Sw = new Float32Array(Lsm);
+    for (let x = 0; x < w; x++) {
+      const a = arch.top[x], b = arch.bot[x];
+      if (a < 0) continue;
+      const knots = [[a, a]];
+      if (arch.up) { const src = arch.up.fit[x] - arch.up.dy[x]; knots.push([src + arch.up.dy[x] * align, src]); }
+      if (arch.lo) { const src = arch.lo.fit[x] - arch.lo.dy[x]; knots.push([src + arch.lo.dy[x] * align, src]); }
+      knots.push([b, b]);
+      // точки должны идти строго по порядку, иначе пропускаем столбец
+      let ok = true; for (let k = 1; k < knots.length; k++) if (!(knots[k][0] > knots[k - 1][0] + 0.5 && knots[k][1] > knots[k - 1][1] + 0.5)) ok = false;
+      if (!ok) continue;
+      let k = 1;
+      for (let y = a; y <= b; y++) {
+        while (k < knots.length - 1 && y > knots[k][0]) k++;
+        const [ta, sa] = knots[k - 1], [tb, sb] = knots[k];
+        const sy = sa + (sb - sa) * (y - ta) / (tb - ta);
+        const yi = Math.max(0, Math.min(h - 2, Math.floor(sy))), f = Math.max(0, Math.min(1, sy - yi));
+        const i0 = yi * w + x, i1 = i0 + w, di = y * w + x;
+        Lw[di] = L[i0] + (L[i1] - L[i0]) * f; Aw[di] = A[i0] + (A[i1] - A[i0]) * f; Bw[di] = B[i0] + (B[i1] - B[i0]) * f;
+        Tn[di] = T[i0] + (T[i1] - T[i0]) * f; Sw[di] = Lsm[i0] + (Lsm[i1] - Lsm[i0]) * f;
+      }
+    }
+    L = Lw; A = Aw; B = Bw; Tw = Tn; Lsm = Sw;
+  }
+  if (gaps > 0.001) {
+    // 2) щели: тёмный промежуток, у которого слева и справа близко зуб, заполняем цветом соседних зубов
+    const g = Math.max(3, Math.round(w * 0.035));
+    const Lg = new Float32Array(L), Ag = new Float32Array(A), Bg = new Float32Array(B), Tg = new Float32Array(Tw);
+    for (let y = 0; y < h; y++) for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      if (Tw[i] > 0.45 || M[i] < 0.5) continue;
+      let l = -1, r = -1;
+      for (let d = 1; d <= g && x - d >= 0; d++) if (Tw[i - d] > 0.65) { l = d; break; }
+      if (l < 0) continue;
+      for (let d = 1; d <= g && x + d < w; d++) if (Tw[i + d] > 0.65) { r = d; break; }
+      if (r < 0 || l + r > g) continue;
+      // не трогаем линию смыкания: сверху и снизу должна быть не темнота, а зуб или край рта
+      const t = l / (l + r), il = i - l, ir = i + r;
+      const fill = gaps * (1 - Tw[i]);
+      Lg[i] = L[i] + ((L[il] + (L[ir] - L[il]) * t) - L[i]) * fill;
+      Ag[i] = A[i] + ((A[il] + (A[ir] - A[il]) * t) - A[i]) * fill;
+      Bg[i] = B[i] + ((B[il] + (B[ir] - B[il]) * t) - B[i]) * fill;
+      Tg[i] = Tw[i] + (Math.min(Tw[il], Tw[ir]) - Tw[i]) * gaps;
+    }
+    L = Lg; A = Ag; B = Bg; Tw = Tg;
+  }
+
+  // 3) цвет
   const out = new ImageData(new Uint8ClampedArray(base.data), W, H);
-  const d = out.data;
+  const d = out.data, src = base.data;
   const gain = p.gain * s, yel = p.yellow * s, red = p.red * s, uni = p.unify * s;
+  const geo = warped || gaps > 0.001;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, t = T[i];
-    if (t < 0.01) continue;
+    const i = y * w + x, t = Tw[i];
+    if (t < 0.01 && !(geo && M[i] > 0.01)) continue;
     let l = L[i], a = A[i], b = B[i];
     // выравнивание тона: тянем к сглаженной светлоте, но оставляем мелкую текстуру
     const lu = l + (Math.max(l, Lsm[i]) - l) * uni;
-    let l2 = lu + (97 - lu) * gain;
-    let b2 = b + (p.targetB - b) * yel;
-    if (b < p.targetB) b2 = b; // уже холоднее цели — не трогаем
-    let a2 = a * (1 - red);
+    const l2 = lu + (97 - lu) * gain;
+    const b2 = b < p.targetB ? b : b + (p.targetB - b) * yel;
+    const a2 = a * (1 - red);
     l = l + (l2 - l) * t; a = a + (a2 - a) * t; b = b + (b2 - b) * t;
-    const [R, G, Bc] = lab2rgb(l, a, b);
+    let [R, G, Bc] = lab2rgb(l, a, b);
     const di = ((y + y0) * W + (x + x0)) * 4;
+    if (geo) { const m = Math.min(1, M[i] * 1.5); R = src[di] + (R - src[di]) * m; G = src[di + 1] + (G - src[di + 1]) * m; Bc = src[di + 2] + (Bc - src[di + 2]) * m; }
     d[di] = R; d[di + 1] = G; d[di + 2] = Bc;
   }
   fullA.getContext("2d").putImageData(out, 0, 0);
   paintView();
   // оттенок до/после
   const m = work.mean;
-  const lA = m.L + ((m.L + (97 - m.L) * gain) - m.L);
+  const lA = m.L + (97 - m.L) * gain;
   const bA = m.b < p.targetB ? m.b : m.b + (p.targetB - m.b) * yel;
   setShade("before", m.L, m.a, m.b);
   setShade("after", lA, m.a * (1 - red), bA);
