@@ -120,6 +120,21 @@
   .opt b::before { content: ""; display: inline-block; width: 16px; height: 16px; border-radius: 5px; border: 2px solid #b8cccb; margin-right: 8px; vertical-align: -3px; }
   .opt[aria-pressed="true"] b::before { background: var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; border-color: var(--brand); }
 
+  /* Проверка селфи */
+  .check { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 6; background: rgba(255,255,255,.97); border-radius: 18px;
+    padding: 16px 18px; box-shadow: 0 12px 40px rgba(0,0,0,.25); display: none; }
+  .check.on { display: block; animation: rise .25s ease-out; }
+  @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
+  .check h4 { margin: 0 0 10px; font-size: 17px; }
+  .check ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+  .check li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: start; opacity: 0; transition: opacity .2s; }
+  .check li.shown { opacity: 1; }
+  .check li i { font-style: normal; font-weight: 700; }
+  .check li.ok i { color: var(--ok); } .check li.warn i { color: #c27c0e; } .check li.bad i { color: #c2410c; }
+  .check li small { display: block; color: var(--muted); }
+  .check .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .check .row .btn { flex: 1; }
+
   /* Camera */
   .cam { position: fixed; inset: 0; z-index: 100; background: #061417; display: none; flex-direction: column; }
   .cam.on { display: flex; }
@@ -300,6 +315,7 @@
                 <div class="handle" id="handle"><div class="knob">⇆</div></div>
               </div>
               <div class="scan" id="scan"></div>
+              <div class="check" id="check" aria-live="polite"><h4 id="check-title">Проверяем селфи…</h4><ul id="check-list"></ul><div class="row" id="check-actions"></div></div>
               <div class="busy" id="busy"><div><div class="spinner"></div><div id="busy-text">Нейросеть ищет улыбку…</div></div></div>
             </div>
             <div class="zoom-wrap" id="zoom">
@@ -385,6 +401,7 @@
     <div class="wrap">
       <h2>Частые вопросы</h2>
       <details><summary>Насколько точна примерка?</summary><p>Нейросеть находит зубы на фото и меняет их цвет, однородность, а в режиме брекетов — ещё и линию зубного ряда. Это наглядная оценка «как может быть». Реальный оттенок после отбеливания зависит от эмали, а форму виниров врач моделирует индивидуально.</p></details>
+      <details><summary>Почему фото может «не пройти проверку»?</summary><p>Чтобы примерка была честной, ИИ сначала проверяет селфи: лицо анфас, достаточно света, фото не смазано, зубы видны. Если что-то не так, он подскажет, как переснять — это займёт пару секунд.</p></details>
       <details><summary>Куда уходит моё фото?</summary><p>Никуда. Распознавание и обработка идут в вашем браузере, на сервер фото не загружается. Если вы сами сохраните картинку и отправите её нам — увидим только её.</p></details>
       <details><summary>Отбеливание вредно для зубов?</summary><p>Профессиональное отбеливание проводится после осмотра и при отсутствии противопоказаний. Врач подберёт систему и расскажет, как сохранить результат.</p></details>
       <details><summary>Как ИИ показывает результат брекетов или элайнеров?</summary><p>Нейросеть находит режущий край зубов, строит ровную симметричную дугу улыбки и подтягивает к ней выступающие и короткие зубы, а щели между зубами закрывает. Так видно направление изменений. Настоящий план перемещения зубов врач строит по снимкам и 3D-скану.</p></details>
@@ -558,7 +575,7 @@ function getLandmarker(mode = "IMAGE") {
     })().catch(e => { filesetP = null; throw e; });
     const { mod, fileset } = await filesetP;
     const make = delegate => mod.FaceLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: MODEL_URL, delegate }, runningMode: mode, numFaces: 1
+      baseOptions: { modelAssetPath: MODEL_URL, delegate }, runningMode: mode, numFaces: 3
     });
     try { return await make("GPU"); } catch (e) { return await make("CPU"); }
   })().catch(e => { delete landmarkers[mode]; throw e; });
@@ -609,13 +626,12 @@ async function handleFile(file) {
     await new Promise(r => setTimeout(r, 900)); // даём «сканеру» отработать — это часть впечатления
     const res = lm.detect(fullB);
     scan.classList.remove("on");
-    if (!res.faceLandmarks || !res.faceLandmarks.length) {
-      return fail("Не нашли лицо на фото. Снимите лицо анфас, при хорошем освещении.");
-    }
-    view = faceView(res.faceLandmarks[0]);
-    work = prepareMouth(res.faceLandmarks[0]);
-    paintView();
-    if (!work) return fail("Не видно зубов. Улыбнитесь шире, чтобы зубы были видны, и попробуйте ещё раз.");
+    const faces = (res.faceLandmarks || []).slice().sort((a, b) => faceWidth(b) - faceWidth(a));
+    if (faces.length) { view = faceView(faces[0]); paintView(); }
+    work = faces.length ? prepareMouth(faces[0]) : null;
+    // модерация селфи: качество, ракурс, свет, улыбка
+    const verdict = await showCheck(moderate(faces, work));
+    if (!verdict) { $("btn-another").style.display = ""; return; }
     render();
     $("btn-save").disabled = false;
     $("btn-another").style.display = "";
@@ -629,6 +645,82 @@ async function handleFile(file) {
     fail("Не удалось загрузить нейросеть. Проверьте интернет и попробуйте ещё раз.");
   }
 }
+/* ---------- Модерация селфи ---------- */
+function faceWidth(f) { return Math.hypot((f[454].x - f[234].x) * W, (f[454].y - f[234].y) * H); }
+function poseOf(f, vw, vh) {
+  const fw = Math.hypot((f[454].x - f[234].x) * vw, (f[454].y - f[234].y) * vh);
+  const midX = (f[454].x + f[234].x) / 2 * vw;
+  const yaw = (f[1].x * vw - midX) / fw;                                   // поворот головы влево-вправо
+  const roll = Math.atan2((f[263].y - f[33].y) * vh, (f[263].x - f[33].x) * vw) * 180 / Math.PI; // наклон
+  return { fw, yaw, roll };
+}
+function regionStats(f, src, vw, vh) {
+  // средняя яркость лица и резкость зоны рта (дисперсия лапласиана)
+  let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+  f.forEach(p => { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); });
+  const sx = Math.max(0, x0 * vw), sy = Math.max(0, y0 * vh), sw = Math.min(vw, x1 * vw) - sx, sh = Math.min(vh, y1 * vh) - sy;
+  const c = document.createElement("canvas"); c.width = 160; c.height = Math.max(8, Math.round(160 * sh / sw));
+  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height).data, w = c.width, h = c.height;
+  const g = new Float32Array(w * h); let sum = 0;
+  for (let i = 0; i < w * h; i++) { g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]; sum += g[i]; }
+  // резкость — по нижней трети лица (губы, зубы)
+  let m = 0, m2 = 0, n = 0;
+  for (let y = Math.floor(h * 0.6); y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) {
+    const i = y * w + xx, lap = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w];
+    m += lap; m2 += lap * lap; n++;
+  }
+  const sharp = n ? m2 / n - (m / n) * (m / n) : 0;
+  return { bright: sum / (w * h), sharp };
+}
+function moderate(faces, mouth) {
+  const C = [];
+  const add = (level, text, fix) => C.push({ level, text, fix });
+  if (!faces.length) { add("bad", "Лицо не найдено", "Нужно селфи анфас: лицо целиком в кадре"); return C; }
+  add("ok", "Лицо найдено");
+  const f = faces[0], pose = poseOf(f, W, H);
+  if (faces.length > 1 && faceWidth(faces[1]) > pose.fw * 0.6) add("warn", "В кадре несколько человек", "Примерим улыбку самого крупного лица");
+  const mouthW = Math.hypot((f[291].x - f[61].x) * W, (f[291].y - f[61].y) * H);
+  if (mouthW < 45) add("bad", "Лицо слишком далеко", "Поднесите телефон ближе — улыбка должна быть крупной");
+  else if (pose.fw / W < 0.22 && pose.fw / H < 0.22) add("warn", "Лицо мелковато", "Ближе к камере — результат будет нагляднее");
+  else add("ok", "Размер лица");
+  if (Math.abs(pose.yaw) > 0.14 || Math.abs(pose.roll) > 14) add("warn", "Голова повёрнута", "Смотрите прямо в камеру, не наклоняйте голову");
+  else add("ok", "Ракурс анфас");
+  const st = regionStats(f, fullB, W, H);
+  if (st.bright < 45) add("bad", "Слишком темно", "Встаньте лицом к окну или лампе");
+  else if (st.bright < 75) add("warn", "Темновато", "Лучше встать лицом к свету");
+  else if (st.bright > 225) add("warn", "Пересвет", "Отойдите от яркого света или выключите вспышку");
+  else add("ok", "Освещение");
+  if (st.sharp < 25) add("warn", "Фото смазано", "Держите телефон неподвижно при съёмке");
+  else add("ok", "Резкость");
+  const open = mouthOpenness(f, W, H);
+  if (open < 0.008 || !mouth) add("bad", "Зубы не видны", "Улыбнитесь шире, чтобы были видны зубы");
+  else add("ok", "Улыбка с зубами");
+  return C;
+}
+let checkResolve = null;
+function showCheck(items) {
+  const box = $("check"), list = $("check-list"), act = $("check-actions"), title = $("check-title");
+  const bad = items.some(i => i.level === "bad"), warn = items.some(i => i.level === "warn");
+  title.textContent = "Проверяем селфи…"; act.innerHTML = "";
+  list.innerHTML = items.map(i => `<li class="${i.level}"><i>${i.level === "ok" ? "✓" : i.level === "warn" ? "!" : "✕"}</i><span>${esc(i.text)}${i.fix ? `<small>${esc(i.fix)}</small>` : ""}</span></li>`).join("");
+  box.classList.add("on");
+  return new Promise(resolve => {
+    const lis = [...list.children];
+    lis.forEach((li, k) => setTimeout(() => li.classList.add("shown"), 120 * k));
+    setTimeout(() => {
+      const done = v => { box.classList.remove("on"); resolve(v); };
+      if (!bad && !warn) { title.textContent = "Селфи прошло проверку ✓"; setTimeout(() => done(true), 900); return; }
+      title.textContent = bad ? "Это фото не подойдёт" : "Селфи можно сделать лучше";
+      act.innerHTML = `<button class="btn btn-gold btn-sm" type="button" data-a="retake">📸 Переснять</button>` +
+        (bad ? `<label class="btn btn-ghost btn-sm" for="file-upload" data-a="gallery">Другое фото</label>` : `<button class="btn btn-ghost btn-sm" type="button" data-a="go">Продолжить</button>`);
+      act.querySelector('[data-a="retake"]').onclick = () => { done(false); openCamera(); };
+      const g = act.querySelector('[data-a="go"]'); if (g) g.onclick = () => done(true);
+      const gl = act.querySelector('[data-a="gallery"]'); if (gl) gl.addEventListener("click", () => done(false));
+    }, 120 * lis.length + 150);
+  });
+}
+
 function fail(t) {
   showMsg(t);
   $("btn-another").style.display = "";
@@ -1146,7 +1238,10 @@ async function openCamera() {
   cam.classList.add("on"); document.body.style.overflow = "hidden";
   $("cam-err").classList.remove("on"); setStatus("Включаем камеру…");
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+    // только фронтальная камера; на компьютере без «фронтальной» берём ту, что есть
+    const size = { width: { ideal: 1920 }, height: { ideal: 1440 } };
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: "user" }, ...size }, audio: false }); }
+    catch (e) { if (e.name === "NotAllowedError") throw e; stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", ...size }, audio: false }); }
   } catch (e) { $("cam-err").classList.add("on"); setStatus(""); return; }
   video.srcObject = stream; await video.play().catch(() => {});
   layoutGuide();
@@ -1190,8 +1285,11 @@ function tick() {
 function detectFrame() {
   let res; try { res = camLm.detectForVideo(video, performance.now()); } catch (e) { return; }
   const now = lastDetect = performance.now();
-  const f = res.faceLandmarks && res.faceLandmarks[0];
-  let state = "", ok = false;
+  const all = res.faceLandmarks || [];
+  const fwOf = q => Math.hypot(q[454].x - q[234].x, q[454].y - q[234].y);
+  all.sort((a, b) => fwOf(b) - fwOf(a));
+  const f = all[0];
+  let state = "", ok = false, pose = null;
   if (!f) state = "Поместите лицо в овал";
   else {
     const c = toScreen(f[1]), l = toScreen(f[234]), r = toScreen(f[454]);
@@ -1202,6 +1300,9 @@ function detectFrame() {
     if (faceW < oval.rx * 2 * 0.6) state = "Подойдите ближе";
     else if (faceW > oval.rx * 2 * 1.25) state = "Чуть дальше от камеры";
     else if (Math.hypot(dx, dy) > 0.35) state = "Лицо — в центр овала";
+    else if (all.length > 1 && fwOf(all[1]) > fwOf(f) * 0.6) state = "В кадре должен быть один человек";
+    else if ((pose = poseOf(f, video.videoWidth, video.videoHeight)) && (Math.abs(pose.yaw) > 0.12 || Math.abs(pose.roll) > 12)) state = "Смотрите прямо в камеру";
+    else if (videoBrightness() < 70) state = "Темно — повернитесь лицом к свету";
     else if (open < 0.012) state = "Улыбнитесь шире — покажите зубы 😁";
     else { ok = true; state = "Отлично! Не двигайтесь"; }
   }
@@ -1216,6 +1317,15 @@ function detectFrame() {
     camCount.textContent = left > 0 ? left : "";
     if (left <= 0) snap();
   } else { okSince = 0; camCount.textContent = ""; }
+}
+const lumaCv = document.createElement("canvas"); lumaCv.width = 32; lumaCv.height = 32;
+function videoBrightness() {
+  const x = lumaCv.getContext("2d", { willReadFrequently: true });
+  const vw = video.videoWidth, vh = video.videoHeight, s = Math.min(vw, vh) * 0.5;
+  x.drawImage(video, (vw - s) / 2, (vh - s) / 2 - vh * 0.04, s, s, 0, 0, 32, 32);
+  const d = x.getImageData(0, 0, 32, 32).data; let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  return sum / 1024;
 }
 function snap() {
   if (!stream || camBusy || video.readyState < 2) return;
